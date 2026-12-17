@@ -1,11 +1,20 @@
 name: Déploiement du portfolio (GitHub Pages)
 
-# Build le site Vite/React et le publie sur GitHub Pages.
-# Site utilisateur (akaloic.github.io) → servi à la racine, base Vite = '/'.
+# Publie sur akaloic.github.io le site du dépôt privé akaloic/cv-site
+# (branche loic/pixel-board). L'ancien portfolio de ce dépôt reste
+# disponible au tag legacy-portfolio.
+#
+# Secret requis : CV_SITE_TOKEN, jeton fine-grained limité au dépôt
+# akaloic/cv-site, droit « Contents : Read-only ».
+#
+# Le site est reconstruit chaque jour après le bot qui met à jour le
+# tableau des contributions de cv-site (05:17 UTC), et à la demande.
 
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: '47 5 * * *'
   workflow_dispatch:
 
 permissions:
@@ -24,24 +33,34 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - name: Récupérer cv-site
+        uses: actions/checkout@v7
         with:
-          node-version: '20'
+          repository: akaloic/cv-site
+          ref: loic/pixel-board
+          token: ${{ secrets.CV_SITE_TOKEN }}
+          path: site
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
           cache: 'npm'
+          cache-dependency-path: site/package-lock.json
 
       - name: Installer les dépendances
+        working-directory: site
         run: npm ci
 
       - name: Build du site
+        working-directory: site
         run: npm run build
 
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
-          path: dist
+          path: site/dist
 
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
