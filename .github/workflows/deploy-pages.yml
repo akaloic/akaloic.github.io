@@ -22,16 +22,14 @@ permissions:
   pages: write
   id-token: write
 
+# Un déploiement lancé va jusqu'au bout ; le suivant attend son tour.
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
-  build-deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Récupérer cv-site
         uses: actions/checkout@v7
@@ -62,5 +60,14 @@ jobs:
         with:
           path: site/dist
 
+  # Déploiement dans un job à part : dans le même job que l'envoi de
+  # l'artefact, deploy-pages ne le trouve pas toujours (actions/deploy-pages#451).
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v5
